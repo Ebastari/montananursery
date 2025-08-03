@@ -1,0 +1,511 @@
+<!DOCTYPE html> 
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Monitoring Tanaman PT Energi Batubara Lestari</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.3.0/exceljs.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f3f4f6; padding: 10px; margin: 0; }
+    h1, h2 { text-align: center; color: #2d3748; margin-bottom: 16px; }
+    h1 { font-size: 1.4rem; }
+    .container { max-width: 100%; background: #fff; border-radius: 12px; padding: 16px; box-shadow: 0 2px 6px rgba(0,0,0,0.1); margin-bottom: 30px; }
+    .form-group { margin-bottom: 12px; }
+    label { display: block; margin-bottom: 6px; font-size: 1rem; }
+    input[type="text"], input[type="number"], select { width: 100%; padding: 14px; border: 1px solid #ccc; border-radius: 6px; font-size: 1rem; box-sizing: border-box; }
+    button { padding: 14px; border: none; border-radius: 8px; background-color: #2563eb; color: white; cursor: pointer; font-size: 1rem; width: 100%; }
+    button:hover { background-color: #1d4ed8; }
+    .btn-large { font-size: 1.2rem; padding: 20px; background-color: #16a34a; margin-top: 10px; }
+    .btn-large:hover { background-color: #15803d; }
+    .btn-group { margin-top: 16px; display: flex; flex-direction: column; gap: 10px; }
+    video, canvas { display: block; margin-top: 16px; width: 100%; height: auto; border-radius: 12px; background: black; }
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; }
+    th, td { border: 1px solid #ccc; padding: 8px; text-align: center; }
+    th { background-color: #f2f2f2; }
+    .pagination { margin-top: 10px; text-align: center; }
+    .pagination button { padding: 8px 12px; margin: 5px; cursor: pointer; }
+    @media (min-width: 600px) { .btn-group { flex-direction: row; } button { width: auto; } }
+    .gps-info { font-size: 0.9rem; margin-top: 5px; }
+    .edit-input { width: 70px; padding: 4px; font-size: 1rem; }
+    .btn-edit, .btn-save, .btn-cancel {
+      padding: 6px 12px; font-size: 0.9rem; margin: 2px;
+      border-radius: 6px; border: none; cursor: pointer;
+    }
+    .btn-edit { background-color: #3b82f6; color: white; }
+    .btn-edit:hover { background-color: #2563eb; }
+    .btn-save { background-color: #16a34a; color: white; }
+    .btn-save:hover { background-color: #15803d; }
+    .btn-cancel { background-color: #ef4444; color: white; }
+    .btn-cancel:hover { background-color: #dc2626; }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <h1>Monitoring Tanaman Reklamasi PT Energi Batubara Lestari</h1>
+    
+    <!-- Pilih Kamera -->
+    <div class="form-group">
+      <label for="cameraSelect">Pilih Kamera</label>
+      <select id="cameraSelect"></select>
+      <button onclick="switchCamera()">Ganti Kamera</button>
+    </div>
+
+    <!-- Form Input Utama -->
+    <div class="form-group"><label for="tinggi">Tinggi Tanaman (cm) - Input Utama</label><input type="number" id="tinggi" placeholder="Contoh: 120"></div>
+    <div class="form-group"><label for="lokasi">Lokasi</label><input type="text" id="lokasi" placeholder="Contoh: Blok A"></div>
+    <div class="form-group"><label for="tahun">Tahun Tanam</label><input type="number" id="tahun" placeholder="Contoh: 2024"></div>
+    <div class="form-group"><label for="jenis">Jenis Tanaman</label><input type="text" id="jenis" placeholder="Contoh: Sengon"></div>
+    <div class="form-group"><label for="tim">Tim Pekerja</label><input type="text" id="tim" placeholder="Contoh: Tim 3"></div>
+
+    <!-- Tombol Ambil GPS -->
+    <div class="form-group">
+      <button onclick="ambilGPS()">Ambil Koordinat GPS</button>
+      <div id="gpsInfo" class="gps-info">Belum ada data GPS</div>
+    </div>
+
+    <!-- Kamera -->
+    <video id="video" autoplay playsinline></video>
+    <canvas id="canvas" style="display: none;"></canvas>
+    <audio id="shutterSound" src="https://www.soundjay.com/mechanical/camera-shutter-click-03.mp3" preload="auto"></audio>
+
+    <!-- Tombol Ambil Foto -->
+    <button class="btn-large" onclick="capturePhoto()">Ambil Foto</button>
+
+    <!-- Tombol Download & Reset -->
+    <div class="btn-group" style="margin-top:20px;">
+      <button onclick="downloadExcelWithImages()">Download Excel (dengan gambar)</button>
+      <button onclick="downloadPDF()">Download PDF</button>
+      <button onclick="downloadZIP()">Download ZIP</button>
+      <button onclick="downloadKMZ()">Download KMZ</button>
+      <button onclick="sendToWhatsApp()">Kirim ke WhatsApp</button>
+      <button onclick="resetData()" style="background-color:#dc2626;">Reset Data</button>
+    </div>
+  </div>
+
+  <!-- Tabel Data Tersimpan -->
+  <div class="container">
+    <h2>Data Tinggi Tersimpan</h2>
+    <table id="dataTable">
+      <thead>
+        <tr>
+          <th>No</th>
+          <th>Tinggi (cm)</th>
+          <th>Lokasi</th>
+          <th>Tahun</th>
+          <th>Jenis</th>
+          <th>Tim</th>
+          <th>Tanggal</th>
+          <th>Aksi</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+    <div class="pagination">
+      <button onclick="prevPage()">Sebelumnya</button>
+      <span id="pageInfo"></span>
+      <button onclick="nextPage()">Berikutnya</button>
+    </div>
+  </div>
+
+<script>
+  let data = JSON.parse(localStorage.getItem('monitoringData') || '[]');
+  let currentStream = null;
+  let currentDeviceId = null;
+  let lastGPS = { koordinat: "0,0", akurasi: "Tidak tersedia" };
+
+  // Pagination
+  let currentPage = 1;
+  const itemsPerPage = 10;
+
+  function saveData() {
+    localStorage.setItem('monitoringData', JSON.stringify(data));
+  }
+
+  async function ambilGPS() {
+    const gpsInfo = document.getElementById('gpsInfo');
+    gpsInfo.textContent = "Mengambil lokasi...";
+    gpsInfo.style.color = "#555"; // abu-abu saat loading
+
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(pos => {
+        const lat = pos.coords.latitude.toFixed(6);
+        const lon = pos.coords.longitude.toFixed(6);
+        const acc = pos.coords.accuracy.toFixed(2);
+
+        lastGPS = { koordinat: `${lat},${lon}`, akurasi: acc };
+
+        let warna = "red";
+        if (acc < 10) warna = "green";
+        else if (acc <= 30) warna = "orange";
+
+        gpsInfo.textContent = `Koordinat: ${lat}, ${lon} (Akurasi ±${acc} m)`;
+        gpsInfo.style.color = warna;
+      }, err => {
+        gpsInfo.textContent = "Gagal mengambil GPS";
+        gpsInfo.style.color = "red";
+      }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+    } else {
+      gpsInfo.textContent = "Geolocation tidak didukung";
+      gpsInfo.style.color = "red";
+    }
+  }
+
+  async function capturePhoto() {
+    document.getElementById('shutterSound').play();
+    const tinggi = document.getElementById('tinggi').value;
+    const lokasi = document.getElementById('lokasi').value;
+    const tahun = document.getElementById('tahun').value;
+    const jenis = document.getElementById('jenis').value;
+    const tim = document.getElementById('tim').value;
+    const tanggal = new Date().toLocaleString();
+
+    if(!tinggi || !lokasi || !tahun || !jenis || !tim) {
+      alert('Lengkapi semua data input utama sebelum ambil foto!');
+      return;
+    }
+
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    ctx.drawImage(video, 0, 0);
+
+    // Watermark
+    ctx.fillStyle = 'white';
+    ctx.font = '20px sans-serif';
+    ctx.fillText(`Lokasi: ${lokasi}`, 10, 30);
+    ctx.fillText(`Tinggi: ${tinggi} cm`, 10, 60);
+    ctx.fillText(`Jenis: ${jenis}`, 10, 90);
+    ctx.fillText(`Tim: ${tim}`, 10, 120);
+    ctx.fillText(`Koordinat: ${lastGPS.koordinat}`, 10, 150);
+    ctx.fillText(`Akurasi: ±${lastGPS.akurasi} m`, 10, 180);
+    ctx.fillText(`Tanggal: ${tanggal}`, 10, 210);
+
+    const gambar = canvas.toDataURL('image/png');
+
+    data.push({ tanggal, lokasi, jenis, tim, tinggi, tahun, koordinat: lastGPS.koordinat, akurasi: lastGPS.akurasi, gambar });
+    saveData();
+    alert(`Data tersimpan. Jumlah data: ${data.length}`);
+
+    currentPage = Math.ceil(data.length / itemsPerPage);
+    renderTable();
+
+    // Kosongkan input tinggi utama
+    document.getElementById('tinggi').value = '';
+  }
+
+  // Kamera
+  async function listCameras() {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    const videoDevices = devices.filter(d => d.kind === 'videoinput');
+    const select = document.getElementById('cameraSelect');
+    select.innerHTML = '';
+    videoDevices.forEach((device, i) => {
+      const option = document.createElement('option');
+      option.value = device.deviceId;
+      option.text = device.label || `Kamera ${i+1}`;
+      select.appendChild(option);
+    });
+    if (videoDevices.length > 0) {
+      currentDeviceId = videoDevices[0].deviceId;
+      startCamera(currentDeviceId);
+    } else {
+      startCamera(null);
+    }
+  }
+
+  async function startCamera(deviceId) {
+    if (currentStream) currentStream.getTracks().forEach(track => track.stop());
+    try {
+      const constraints = deviceId ? { video: { deviceId: { exact: deviceId } } } : { video: { facingMode: 'environment' } };
+      const stream = await navigator.mediaDevices.getUserMedia(constraints);
+      document.getElementById('video').srcObject = stream;
+      currentStream = stream;
+    } catch (err) {
+      alert('Gagal mengakses kamera: ' + err.message);
+    }
+  }
+
+  function switchCamera() {
+    const selectedDeviceId = document.getElementById('cameraSelect').value;
+    currentDeviceId = selectedDeviceId;
+    startCamera(selectedDeviceId);
+  }
+
+  // Render tabel dengan pagination dan edit tinggi
+  function renderTable() {
+    const tbody = document.querySelector('#dataTable tbody');
+    tbody.innerHTML = '';
+
+    const startIndex = (currentPage - 1) * itemsPerPage;
+    const pageData = data.slice(startIndex, startIndex + itemsPerPage);
+
+    pageData.forEach((item, i) => {
+      const tr = document.createElement('tr');
+      tr.dataset.index = startIndex + i;
+
+      tr.innerHTML = `
+        <td>${startIndex + i + 1}</td>
+        <td class="td-tinggi">${item.tinggi}</td>
+        <td>${item.lokasi}</td>
+        <td>${item.tahun}</td>
+        <td>${item.jenis}</td>
+        <td>${item.tim}</td>
+        <td>${item.tanggal}</td>
+        <td class="aksi-cell">
+          <button class="btn-edit" onclick="startEdit(this)">Edit</button>
+        </td>
+      `;
+
+      tbody.appendChild(tr);
+    });
+
+    document.getElementById('pageInfo').textContent = `Halaman ${currentPage} dari ${Math.max(1, Math.ceil(data.length / itemsPerPage))}`;
+  }
+
+  // Fungsi start edit pada baris tertentu
+  function startEdit(button) {
+    const tr = button.closest('tr');
+    const index = parseInt(tr.dataset.index);
+    const tinggiCell = tr.querySelector('.td-tinggi');
+    const aksiCell = tr.querySelector('.aksi-cell');
+    const currentTinggi = data[index].tinggi;
+
+    // Ganti cell tinggi dengan input
+    tinggiCell.innerHTML = `<input type="number" class="edit-input" value="${currentTinggi}" min="0" />`;
+
+    // Ganti tombol edit dengan tombol save dan cancel
+    aksiCell.innerHTML = `
+      <button class="btn-save" onclick="saveEdit(this)">Simpan</button>
+      <button class="btn-cancel" onclick="cancelEdit(this)">Batal</button>
+    `;
+  }
+
+  // Fungsi simpan hasil edit
+  function saveEdit(button) {
+    const tr = button.closest('tr');
+    const index = parseInt(tr.dataset.index);
+    const input = tr.querySelector('.edit-input');
+    const newTinggi = input.value.trim();
+
+    if (newTinggi === '' || isNaN(newTinggi) || Number(newTinggi) < 0) {
+      alert('Masukkan nilai tinggi yang valid (0 atau lebih)!');
+      return;
+    }
+
+    data[index].tinggi = newTinggi;
+    saveData();
+    alert('Data berhasil diperbarui!');
+
+    renderTable();
+  }
+
+  // Fungsi batal edit
+  function cancelEdit(button) {
+    renderTable();
+  }
+
+  function nextPage() {
+    if (currentPage < Math.ceil(data.length / itemsPerPage)) {
+      currentPage++;
+      renderTable();
+    }
+  }
+  function prevPage() {
+    if (currentPage > 1) {
+      currentPage--;
+      renderTable();
+    }
+  }
+
+  // Fungsi download Excel dengan gambar, PDF, ZIP, KMZ dan kirim WA sama seperti sebelumnya
+  // (Anda bisa copy dari kode sebelumnya karena tidak ada perubahan pada bagian ini)
+
+  async function downloadExcelWithImages() {
+    if (data.length === 0) {
+      alert("Tidak ada data untuk diunduh.");
+      return;
+    }
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet('Monitoring');
+    sheet.columns = [
+      { header: 'Tanggal', key: 'tanggal', width: 20 },
+      { header: 'Lokasi', key: 'lokasi', width: 15 },
+      { header: 'Jenis', key: 'jenis', width: 15 },
+      { header: 'Tim', key: 'tim', width: 15 },
+      { header: 'Tinggi (cm)', key: 'tinggi', width: 12 },
+      { header: 'Tahun Tanam', key: 'tahun', width: 12 },
+      { header: 'Koordinat', key: 'koordinat', width: 20 },
+      { header: 'Akurasi (m)', key: 'akurasi', width: 12 },
+      { header: 'Gambar', key: 'gambar', width: 15 }
+    ];
+    for (let i = 0; i < data.length; i++) {
+      const d = data[i];
+      sheet.addRow({
+        tanggal: d.tanggal,
+        lokasi: d.lokasi,
+        jenis: d.jenis,
+        tim: d.tim,
+        tinggi: d.tinggi,
+        tahun: d.tahun,
+        koordinat: d.koordinat,
+        akurasi: d.akurasi
+      });
+      const imageId = workbook.addImage({ base64: d.gambar, extension: 'png' });
+      sheet.addImage(imageId, { tl: { col: 8, row: i+1 }, ext: { width: 100, height: 100 } });
+    }
+    const buffer = await workbook.xlsx.writeBuffer();
+    saveAs(new Blob([buffer]), "monitoring_tanaman.xlsx");
+  }
+
+  async function downloadPDF() {
+    if (data.length === 0) {
+      alert("Tidak ada data untuk diunduh.");
+      return;
+    }
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF('p', 'mm', 'a4');
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const margin = 10;
+    let y = margin;
+
+    doc.setFontSize(14);
+    doc.text("Monitoring Tanaman Reklamasi PT Energi Batubara Lestari", pageWidth/2, y, { align: 'center' });
+    y += 10;
+
+    for (let i=0; i < data.length; i++) {
+      const d = data[i];
+      if (y > 250) {
+        doc.addPage();
+        y = margin;
+      }
+      doc.setFontSize(10);
+      doc.text(`No: ${i+1}`, margin, y);
+      doc.text(`Tanggal: ${d.tanggal}`, margin+40, y);
+      y += 6;
+      doc.text(`Lokasi: ${d.lokasi}`, margin, y);
+      doc.text(`Jenis: ${d.jenis}`, margin+60, y);
+      y += 6;
+      doc.text(`Tim: ${d.tim}`, margin, y);
+      doc.text(`Tinggi: ${d.tinggi} cm`, margin+60, y);
+      y += 6;
+      doc.text(`Tahun Tanam: ${d.tahun}`, margin, y);
+      doc.text(`Koordinat: ${d.koordinat}`, margin+60, y);
+      y += 6;
+      doc.text(`Akurasi: ±${d.akurasi} m`, margin, y);
+
+      const imgProps = doc.getImageProperties(d.gambar);
+      const imgWidth = 60;
+      const imgHeight = (imgProps.height * imgWidth) / imgProps.width;
+      y += 6;
+      doc.addImage(d.gambar, 'PNG', margin, y, imgWidth, imgHeight);
+      y += imgHeight + 10;
+    }
+
+    doc.save('monitoring_tanaman.pdf');
+  }
+
+  async function downloadZIP() {
+    if (data.length === 0) {
+      alert("Tidak ada data untuk diunduh.");
+      return;
+    }
+    const zip = new JSZip();
+    const folderImages = zip.folder("images");
+    const metadata = [];
+
+    data.forEach((d, i) => {
+      const base64Data = d.gambar.split(',')[1];
+      folderImages.file(`image_${i+1}.png`, base64Data, {base64: true});
+      metadata.push({
+        no: i+1,
+        tanggal: d.tanggal,
+        lokasi: d.lokasi,
+        jenis: d.jenis,
+        tim: d.tim,
+        tinggi: d.tinggi,
+        tahun: d.tahun,
+        koordinat: d.koordinat,
+        akurasi: d.akurasi,
+        nama_gambar: `images/image_${i+1}.png`
+      });
+    });
+
+    zip.file("metadata.json", JSON.stringify(metadata, null, 2));
+    const content = await zip.generateAsync({type:"blob"});
+    saveAs(content, "monitoring_images_metadata.zip");
+  }
+
+  async function downloadKMZ() {
+    if (data.length === 0) {
+      alert("Tidak ada data untuk diunduh.");
+      return;
+    }
+    const zip = new JSZip();
+
+    let kml = `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2">\n<Document>\n`;
+    kml += `<name>Monitoring Tanaman</name>\n`;
+    data.forEach((d, i) => {
+      const coords = d.koordinat.split(',');
+      kml += `<Placemark>\n<name>No ${i+1}</name>\n<description><![CDATA[
+      Tinggi: ${d.tinggi} cm<br>
+      Lokasi: ${d.lokasi}<br>
+      Jenis: ${d.jenis}<br>
+      Tim: ${d.tim}<br>
+      Tahun Tanam: ${d.tahun}<br>
+      Tanggal: ${d.tanggal}<br>
+      Akurasi: ±${d.akurasi} m<br>
+      <img src="files/image_${i+1}.png" width="200px">
+      ]]></description>\n`;
+      kml += `<Point><coordinates>${coords[1]},${coords[0]},0</coordinates></Point>\n</Placemark>\n`;
+    });
+    kml += `</Document>\n</kml>`;
+    zip.file("doc.kml", kml);
+
+    const folderImages = zip.folder("files");
+    data.forEach((d, i) => {
+      const base64Data = d.gambar.split(',')[1];
+      folderImages.file(`image_${i+1}.png`, base64Data, {base64: true});
+    });
+
+    const content = await zip.generateAsync({type:"blob"});
+    saveAs(content, "monitoring_tanaman.kmz");
+  }
+
+  function sendToWhatsApp() {
+    if (data.length === 0) {
+      alert("Tidak ada data untuk dikirim.");
+      return;
+    }
+    let text = "Data Monitoring Tanaman:\n";
+    data.forEach((d, i) => {
+      text += `No ${i+1} - Tgl: ${d.tanggal}, Lokasi: ${d.lokasi}, Tinggi: ${d.tinggi} cm, Jenis: ${d.jenis}, Tim: ${d.tim}, Koordinat: ${d.koordinat}\n`;
+    });
+    const encodedText = encodeURIComponent(text);
+    const waURL = `https://wa.me/?text=${encodedText}`;
+    window.open(waURL, '_blank');
+  }
+
+  function resetData() {
+    if (confirm("Apakah Anda yakin ingin menghapus semua data?")) {
+      data = [];
+      saveData();
+      currentPage = 1;
+      renderTable();
+      alert("Data telah direset.");
+    }
+  }
+
+  // Inisialisasi
+  listCameras();
+  renderTable();
+
+</script>
+</body>
+</html>
